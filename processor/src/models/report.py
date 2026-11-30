@@ -3,7 +3,7 @@ from pydantic import BaseModel, Field, field_validator
 
 class Location(BaseModel):
     lat: float = Field(ge=-90, le=90)
-    lon: float = Field(ge=-180, le=18)
+    lon: float = Field(ge=-180, le=180)
 
 
 class ReportRequest(BaseModel):
