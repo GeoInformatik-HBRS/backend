@@ -1,3 +1,4 @@
+import pytest
 from fastapi.testclient import TestClient
 
 from src.bootstrap.application import create_app
@@ -43,7 +44,7 @@ def test_create_report_with_empty_description_returns_422() -> None:
 
 def test_create_report_with_too_long_description_returns_422() -> None:
     with TestClient(create_app()) as client:
-        response = client.post("/reports", json={"category": "overflowing_public_bin", "description": "x" *1001})
+        response = client.post("/reports", json={"category": "overflowing_public_bin", "description": "x" * 1001})
 
 
     assert response.status_code == 422
