@@ -1,0 +1,10 @@
+# Only requirements.txt and src/ go into the image.
+*
+!requirements.txt
+!src/
+
+# never send local environment files or caches
+**/.env
+**/.env.*
+**/__pycache__
+**/*.py[cod]
