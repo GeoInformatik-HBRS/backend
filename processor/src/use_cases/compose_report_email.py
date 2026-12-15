@@ -7,6 +7,7 @@ PATH_TO_RECIPIENTS = Path(__file__).resolve().parent.parent / "data" / "departme
 PATH_TO_TEMPLATE = Path(__file__).resolve().parent.parent / "templates" / "report_email.txt"
 
 # coordinates are WGS84 (EPSG:4326), same as OpenStreetMap, so no transformation needed
+# mlat is for the location, after # is for zoom and centering
 OSM_LINK = "https://www.openstreetmap.org/?mlat={lat}&mlon={lon}#map=18/{lat}/{lon}"
 
 
