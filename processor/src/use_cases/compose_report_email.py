@@ -21,6 +21,7 @@ class ComposeReportEmailUseCase:
             self._template = f.read()
 
     def execute(self, category: str, description: str, lat: float, lon: float, department: str) -> ReportEmail:
+        """Method that takes a mail template and fills it with report information"""
         if department not in self._recipients:
             raise ValueError(f"Department '{department}' not found in data.")
 
