@@ -1,42 +1,42 @@
 # Processor backend
 
-This is the FastAPI backend foundation for GeoInformatik. It currently provides
-one endpoint: `GET /health`, which confirms that the application is running.
-All application functions use synchronous `def`.
+This is the FastAPI backend for the GeoInformatik Mängelmelder (version 1.0).
+It provides two endpoints: `GET /health`, which confirms that the application is
+running, and `POST /reports`, which checks a citizen's report and forwards it by
+email to the responsible (mock) department. All application functions use
+synchronous `def`.
 
 ## Structure
 
 ```text
 processor/
 ├── src/
-│   ├── __init__.py
-│   ├── main.py
-│   ├── bootstrap/
-│   │   ├── __init__.py
-│   │   └── application.py
-│   ├── api/
-│   │   ├── __init__.py
-│   │   └── health.py
-│   ├── use_cases/
-│   │   └── __init__.py
-│   ├── repositories/
-│   │   └── __init__.py
-│   └── models/
-│       └── __init__.py
+│   ├── main.py                    # application that Uvicorn runs
+│   ├── bootstrap/application.py   # creates the FastAPI app, CORS, routers
+│   ├── api/                       # health.py, reports.py (HTTP endpoints)
+│   ├── use_cases/                 # business operations (see below)
+│   ├── models/                    # Pydantic models
+│   ├── data/                      # routing, mock recipients, area boundary
+│   ├── templates/report_email.txt # German plain-text email template
+│   └── repositories/              # data access, when storage is needed
 ├── tests/
-│   └── test_health.py
 ├── requirements.txt
 └── README.md
 ```
 
-- `src/main.py` exposes the application that Uvicorn runs.
-- `src/bootstrap/` creates the FastAPI application and registers API routers.
-- `src/api/` contains HTTP endpoints, request validation, and responses.
-- `src/use_cases/` will contain business operations.
-- `src/repositories/` will contain data access when storage is needed.
-- `src/models/` will contain Pydantic request and response models and other
-  simple data models when needed.
-- `tests/` contains automated tests.
+`POST /reports` runs `ProcessReportUseCase` (`src/use_cases/process_report.py`)
+synchronously, in this order:
+
+1. `ValidateLocationUseCase`: the location must be inside or on the boundary of
+   Sankt Augustin.
+2. `CategoryRoutingUseCase`: the category selects the department
+   (`src/data/category_routing.json`).
+3. `ComposeReportEmailUseCase`: builds recipient, subject and body from
+   `src/data/department_recipients.json` and `src/templates/report_email.txt`.
+4. `SendForwardMessageUseCase` (`src/use_cases/mail_sender.py`): sends the email
+   over SMTP.
+
+Nothing is stored. All recipients are mock addresses at `example.test`.
 
 ## Quick start
 
@@ -100,6 +100,83 @@ list before starting the server, for example:
 CORS_ORIGINS=http://localhost:5174 make local-run
 ```
 
+## Email forwarding (SMTP)
+
+The backend reads three environment variables when it sends a report:
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `SMTP_HOST` | SMTP server host name | not set: log-only mode |
+| `SMTP_PORT` | SMTP server port | `25` |
+| `SMTP_FROM` | sender address | `noreply@localhost` |
+
+To deliver reports to a Mailpit test mailbox, set the host and SMTP port of
+that Mailpit instance (Mailpit's SMTP port is usually `1025`) before starting
+the server, for example:
+
+```bash
+SMTP_HOST=<mailpit-host> SMTP_PORT=1025 SMTP_FROM=maengelmelder@example.test make local-run
+```
+
+Then open Mailpit's web interface to check recipient, subject and body.
+The connection is plain SMTP without login or TLS.
+
+**Log-only mode (local development only).** If `SMTP_HOST` is not set, no email
+is sent. The backend only logs a warning (`Log-only mode: email was NOT sent`)
+with the recipient and subject, and still answers `204`. Do not treat a report
+in this mode as delivered.
+
+## Report API
+
+`POST /reports` with `Content-Type: application/json`:
+
+```json
+{"category": "street_damage", "description": "Beschädigte Straße", "location": {"lat": 50.7802, "lon": 7.1825}}
+```
+
+| Status | Meaning |
+|---|---|
+| `204` | Report forwarded (empty body). |
+| `400` | `{"detail": "Unsupported category"}`, or `{"detail": "Der gewählte Standort liegt außerhalb von Sankt Augustin."}` |
+| `422` | Missing or invalid input (FastAPI validation format): `description` empty or longer than 1000 characters after trimming, `location` missing, `lat`/`lon` missing, not finite or out of range. |
+| `503` | Forwarding failed (SMTP error): `{"detail": "Die Meldung konnte nicht weitergeleitet werden."}` |
+| `500` | Internal or configuration error. |
+
+Try it while the server runs:
+
+```bash
+curl -i -X POST http://127.0.0.1:8000/reports -H 'Content-Type: application/json' \
+  -d '{"category":"street_damage","description":"Schlagloch","location":{"lat":50.7802269,"lon":7.1825404}}'
+```
+
+## Supported area (Sankt Augustin boundary)
+
+`src/data/sankt_augustin_boundary.geojson` is the administrative boundary of
+the municipality Sankt Augustin (Amtlicher Gemeindeschlüssel `05382056`), as
+one WGS84 (EPSG:4326) polygon with 1498 points and no holes, in GeoJSON
+longitude/latitude order. The backend loads it at startup and refuses to start
+if the file is missing or invalid.
+
+- Source: Geobasis NRW, *Digitale Verwaltungsgrenzen NW (hohe
+  Stützpunktdichte)* (DVG1), file `dvg1_EPSG25832_Shape.zip`, layer
+  `dvg1gem_nw`, record `KN = 05382056`, `GN = Sankt Augustin`,
+  `STAND = 2025-11-12`. Download:
+  <https://www.opengeodata.nrw.de/produkte/geobasis/vkg/dvg/dvg1/>
+  (file timestamp 2026-01-27, SHA-256 of the zip
+  `9754ff0089f757a6a631ac4e715c2c793efa6d239aed1253a0db9afa04aca93e`).
+- License: Datenlizenz Deutschland – Zero – Version 2.0
+  (<https://www.govdata.de/dl-de/zero-2-0>), as listed in the Open.NRW catalog
+  entry for this dataset. No attribution is required; the source is named here
+  for traceability.
+- Extraction: the polygon was read from the shapefile and transformed from
+  ETRS89 / UTM zone 32N (EPSG:25832) to WGS84 (EPSG:4326) with pyproj
+  (`Transformer.from_crs("EPSG:25832", "EPSG:4326", always_xy=True)`; ETRS89 and
+  WGS84 are treated as identical, difference below 1 m). Coordinates are
+  rounded to 7 decimal places (about 1 cm). The outer ring was oriented
+  counterclockwise as RFC 7946 recommends. The area is 34.2 km².
+- Points on the boundary count as inside. The check is a plain point-in-polygon
+  test (`src/use_cases/validate_location.py`); no external service is called.
+
 ## Check health
 
 Open `http://127.0.0.1:8000/health` in a browser, or run this in another terminal
@@ -123,9 +200,10 @@ From `processor/`, with the virtual environment activated:
 python -m pytest
 ```
 
-The tests check the health endpoint's HTTP status and exact response JSON, and
-that CORS accepts the local Vite origin. They use TestClient, so you do not need
-to start a server to run them.
+The tests cover the health endpoint and CORS, category routing, email
+composition, the Sankt Augustin boundary check, SMTP sending and every status
+code of `POST /reports`. They use TestClient and a fake SMTP server, so you do
+not need to start a server or a mailbox to run them.
 
 ## Add a feature
 

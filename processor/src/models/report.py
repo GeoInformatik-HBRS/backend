@@ -2,15 +2,16 @@ from pydantic import BaseModel, Field, field_validator
 
 
 class Location(BaseModel):
-    lat: float = Field(ge=-90, le=90)
-    lon: float = Field(ge=-180, le=180)
+    """A WGS84 (EPSG:4326) point"""
+    lat: float = Field(ge=-90, le=90, allow_inf_nan=False)
+    lon: float = Field(ge=-180, le=180, allow_inf_nan=False)
 
 
 class ReportRequest(BaseModel):
     """A citizen's defect report"""
     category: str
     description: str
-    location: Location | None = None
+    location: Location
 
     @field_validator("description")
     @classmethod

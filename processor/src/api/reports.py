@@ -2,22 +2,36 @@ import logging
 
 from fastapi import APIRouter, HTTPException
 
-from src.use_cases.category_routing import CategoryRoutingUseCase
 from src.models.report import ReportRequest
+from src.use_cases.mail_sender import ForwardingError
+from src.use_cases.process_report import ProcessReportUseCase, UnsupportedCategoryError
+from src.use_cases.validate_location import LocationOutsideAreaError
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
-usecase = CategoryRoutingUseCase()
+usecase = ProcessReportUseCase()
+
+OUTSIDE_AREA_DETAIL = "Der gewählte Standort liegt außerhalb von Sankt Augustin."
+FORWARDING_FAILED_DETAIL = "Die Meldung konnte nicht weitergeleitet werden."
 
 
 @router.post("/reports", status_code=204)
 def reports(request: ReportRequest) -> None:
-    """Route a report's category internally; respond 204, 400 (unknown) or 422 (invalid)."""
+    """Process a report synchronously.
+
+    Responds 204 after forwarding, 400 (unsupported category or outside the
+    supported area), 422 (invalid input) or 503 (forwarding failed). Other
+    failures are internal errors (500).
+    """
     try:
-        # use CategoryRoutingUseCase to get department
-        department = usecase.execute(request.category)
-    except ValueError:
-        # raise 400 exception
+        usecase.execute(request)
+    except LocationOutsideAreaError:
+        logger.warning("Rejected report: location outside supported area")
+        raise HTTPException(status_code=400, detail=OUTSIDE_AREA_DETAIL)
+    except UnsupportedCategoryError:
         logger.warning("Rejected report: unsupported category=%r", request.category)
         raise HTTPException(status_code=400, detail="Unsupported category")
-    logger.info("Report routed: category=%s department=%s", request.category, department)
+    except ForwardingError as e:
+        logger.error("Report forwarding failed: %s", type(e.__cause__).__name__)
+        raise HTTPException(status_code=503, detail=FORWARDING_FAILED_DETAIL)
+    logger.info("Report processed: category=%s", request.category)
