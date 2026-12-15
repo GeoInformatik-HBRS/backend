@@ -10,7 +10,7 @@ class ReportRequest(BaseModel):
     """A citizen's defect report"""
     category: str
     description: str
-    location: Location | None = None
+    location: Location
 
     @field_validator("description")
     @classmethod
