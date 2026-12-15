@@ -10,7 +10,7 @@ VALID_PAYLOAD = {
     "location": {"lat": 50.77, "lon": 7.19},
 }
 
-VALID_PAYLOAD_WITHOUT_LOCATION = {
+PAYLOAD_WITHOUT_LOCATION = {
     "category": "overflowing_public_bin",
     "description": "Der Mülleimer ist voll und es liegt Müll daneben..",
 }
@@ -42,12 +42,6 @@ def test_create_report_with_category_other_returns_204(report_client) -> None:
     assert response.status_code == 204
 
 
-def test_create_report_with_valid_data_without_location_returns_204(report_client) -> None:
-    response = report_client.post("/reports", json=VALID_PAYLOAD_WITHOUT_LOCATION)
-    
-    assert response.status_code == 204
-
-
 @pytest.mark.parametrize(
     "description",
     ["x", "x" * 1000, "  " + "x" * 1000 + "  "],
@@ -76,6 +70,12 @@ def test_create_report_with_valid_location_returns_204(report_client, location: 
 
 
 # 422-Tests
+
+
+def test_create_report_without_location_returns_422(report_client) -> None:
+    response = report_client.post("/reports", json=PAYLOAD_WITHOUT_LOCATION)
+
+    assert response.status_code == 422
 
 
 def test_create_report_without_description_returns_422(report_client) -> None:
