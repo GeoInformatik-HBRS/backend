@@ -9,9 +9,9 @@ from src.models.report import ReportRequest
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
-categoryrouting_uc = CategoryRoutingUseCase()
-compose_uc = ComposeReportEmailUseCase()
-send_uc = SendForwardMessageUseCase()
+routing_usecase = CategoryRoutingUseCase()
+compose_usecase = ComposeReportEmailUseCase()
+send_usecase = SendForwardMessageUseCase()
 
 
 @router.post("/reports", status_code=204)
@@ -19,7 +19,7 @@ def reports(request: ReportRequest) -> None:
     """Route, compose and send a report; respond 204, 400 (unknown), 422 (invalid) or 503 (forwarding failed)."""
     try:
         # use CategoryRoutingUseCase to get department
-        department = categoryrouting_uc.execute(request.category)
+        department = routing_usecase.execute(request.category)
     except ValueError:
         # raise 400 exception
         logger.warning("Rejected report: unsupported category=%r", request.category)
@@ -27,7 +27,7 @@ def reports(request: ReportRequest) -> None:
     logger.info("Report routed: category=%s department=%s", request.category, department)
 
     # compose email from report data
-    email = compose_uc.execute(
+    email = compose_usecase.execute(
         request.category,
         request.description,
         request.location.lat,
@@ -37,7 +37,7 @@ def reports(request: ReportRequest) -> None:
 
     # send email, 503 when fail
     try:
-        send_uc.execute(email.subject, email.body, email.to)
+        send_usecase.execute(email.subject, email.body, email.to)
     except ForwardingError:
         logger.exception("Forwarding failed: category=%s department=%s", request.category, department)
         raise HTTPException(status_code=503, detail="Forwarding failed")
