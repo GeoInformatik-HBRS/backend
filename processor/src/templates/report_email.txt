@@ -1,0 +1,13 @@
+Eine neue Meldung ist über den Mängelmelder eingegangen.
+
+Kategorie: {category}
+
+Beschreibung:
+{description}
+
+Standort:
+Breitengrad: {lat}
+Längengrad: {lon}
+
+Auf OpenStreetMap ansehen:
+{osm_link}

@@ -1,0 +1,9 @@
+{
+  "technical_department": "technical-department@example.test",
+  "waste_department": "waste-department@example.test",
+  "parks_department": "parks-department@example.test",
+  "traffic_department": "traffic-department@example.test",
+  "water_department": "water-department@example.test",
+  "public_facilities_department": "public-facilities-department@example.test",
+  "general_department": "general-department@example.test"
+}
