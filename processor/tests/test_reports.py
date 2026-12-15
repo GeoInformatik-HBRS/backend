@@ -63,6 +63,7 @@ class FakeSMTP:
 @pytest.fixture
 def smtp(monkeypatch) -> FakeSMTP:
     """Real-send mode against a fake SMTP server."""
+    monkeypatch.setenv("SMTP_MODE", "smtp")
     monkeypatch.setenv("SMTP_HOST", "smtp.test")
     monkeypatch.setenv("SMTP_PORT", "2525")
     monkeypatch.setenv("SMTP_FROM", "noreply@example.test")
@@ -133,7 +134,7 @@ def test_create_report_on_boundary_vertex_returns_204(report_client, smtp) -> No
 
 
 def test_log_only_mode_sends_nothing_and_warns(monkeypatch, caplog) -> None:
-    monkeypatch.delenv("SMTP_HOST", raising=False)
+    monkeypatch.setenv("SMTP_MODE", "log")
     fake = FakeSMTP()
     monkeypatch.setattr(reports_api, "usecase", ProcessReportUseCase(sender=SendForwardMessageUseCase(fake)))
     caplog.set_level(logging.INFO)
@@ -278,6 +279,7 @@ def test_create_report_outside_area_returns_400(report_client, smtp, location: d
     ids=["recipient_refused", "disconnected", "connection_refused"],
 )
 def test_create_report_with_forwarding_failure_returns_503(monkeypatch, error) -> None:
+    monkeypatch.setenv("SMTP_MODE", "smtp")
     monkeypatch.setenv("SMTP_HOST", "smtp.test")
     fake = FakeSMTP(error=error)
     monkeypatch.setattr(reports_api, "usecase", ProcessReportUseCase(sender=SendForwardMessageUseCase(fake)))
