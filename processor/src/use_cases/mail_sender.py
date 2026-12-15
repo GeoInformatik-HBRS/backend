@@ -28,9 +28,13 @@ class SendForwardMessageUseCase:
         smtp_port = int(os.environ.get("SMTP_PORT", 25))
         smtp_from = os.environ.get("SMTP_FROM", "noreply@localhost")
 
-        # log instead of send if no host specified
+        # log instead of send if no host specified (local development only)
         if not smtp_host:
-            logger.info("SMTP_HOST not set. Logging message: Recipient: %s, Subject: %s", to, subject)
+            logger.warning(
+                "SMTP_HOST not set. Log-only mode: email was NOT sent. Recipient: %s, Subject: %s",
+                to,
+                subject,
+            )
             return
 
         # create email message

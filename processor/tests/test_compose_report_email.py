@@ -1,5 +1,10 @@
+import json
+import smtplib
+
 import pytest
 
+from src.models.report_email import ReportEmail
+from src.use_cases.category_routing import PATH_TO_FILE as PATH_TO_ROUTING
 from src.use_cases.compose_report_email import ComposeReportEmailUseCase
 
 
@@ -33,3 +38,23 @@ def test_compose_email_contains_report_data(compose_usecase) -> None:
 def test_compose_email_with_unknown_department_raises_error(compose_usecase, department) -> None:
     with pytest.raises(ValueError):
         compose_usecase.execute(CATEGORY, DESCRIPTION, LAT, LON, department)
+
+
+def test_every_routing_department_has_a_mock_recipient(compose_usecase) -> None:
+    with open(PATH_TO_ROUTING, encoding="utf-8") as f:
+        departments = json.load(f).keys()
+
+    for department in departments:
+        email = compose_usecase.execute(CATEGORY, DESCRIPTION, LAT, LON, department)
+        assert email.to == department.replace("_", "-") + "@example.test"
+
+
+def test_compose_does_not_send_email(compose_usecase, monkeypatch) -> None:
+    def fail(*args, **kwargs):
+        raise AssertionError("composition must not open an SMTP connection")
+
+    monkeypatch.setattr(smtplib, "SMTP", fail)
+
+    email = compose_usecase.execute(CATEGORY, DESCRIPTION, LAT, LON, DEPARTMENT)
+
+    assert isinstance(email, ReportEmail)
