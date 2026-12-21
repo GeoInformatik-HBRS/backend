@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 
 from src.api.health import router as health_router
 from src.api.reports import router as reports_router
+from src.api.territory import router as territory_router
 from src.bootstrap.settings import ApplicationSettings
 
 
@@ -25,10 +26,13 @@ def create_app(settings: ApplicationSettings | None = None) -> FastAPI:
     app.add_exception_handler(RequestValidationError, _validation_error_handler)
     app.include_router(health_router)
     app.include_router(reports_router)
+    app.include_router(territory_router)
     return app
 
 
-def _validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+def _validation_error_handler(
+    request: Request, exc: RequestValidationError
+) -> JSONResponse:
     """FastAPI's default 422 response, but safe for NaN/Infinity input values.
 
     The JSON parser accepts NaN and Infinity; echoing them back in the error
